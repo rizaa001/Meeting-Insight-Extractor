@@ -1,0 +1,130 @@
+Build a full-stack web application called **Meeting Insight Extractor**.
+
+Goal:
+The application allows users to upload a meeting recording or transcript and automatically extracts insights such as summary, action items, decisions, and discussion topics using AI.
+
+Tech stack requirements:
+
+Frontend:
+
+* Next.js (React)
+* Tailwind CSS
+* Clean dashboard UI
+
+Backend:
+
+* Node.js with Express (or Python FastAPI if easier)
+* REST API architecture
+
+AI:
+
+* OpenAI API for meeting analysis
+* OpenAI Whisper or another speech-to-text model for transcription
+
+Database:
+
+* PostgreSQL or Supabase
+
+Storage:
+
+* Store uploaded meeting audio files
+
+Core Features:
+
+1. Upload Meeting
+
+* Users can upload audio files (mp3, wav, m4a)
+* Users can alternatively paste meeting transcript text
+
+2. Transcription
+
+* If audio is uploaded, convert audio to text using Whisper
+
+3. AI Insight Extraction
+   Analyze transcript and extract:
+
+* Meeting summary
+* Action items
+* Decisions made
+* Deadlines
+* Key discussion topics
+* Participants (if mentioned)
+
+4. Dashboard
+   Show:
+
+* Total meetings processed
+* Pending action items
+* Recent decisions
+
+5. Meeting Detail Page
+   Display:
+
+* Transcript
+* Summary
+* Action items
+* Decisions
+* Topics
+
+6. Action Item Tracker
+   Each action item should contain:
+
+* Task description
+* Assigned person
+* Deadline
+* Status (pending/completed)
+
+7. Search Feature
+   Allow searching across meeting transcripts and insights.
+
+Database Tables:
+
+meetings
+
+* id
+* title
+* created_at
+* audio_file_url
+* transcript
+
+action_items
+
+* id
+* meeting_id
+* task
+* assigned_to
+* deadline
+* status
+
+decisions
+
+* id
+* meeting_id
+* decision_text
+
+topics
+
+* id
+* meeting_id
+* topic_name
+
+UI Requirements:
+
+* Modern SaaS-style dashboard
+* Sidebar navigation
+* Pages: Dashboard, Meetings, Upload Meeting
+
+Workflow:
+
+User uploads audio
+→ audio converted to transcript
+→ transcript analyzed by AI
+→ insights stored in database
+→ dashboard displays results
+
+Also generate:
+
+* API routes
+* database schema
+* frontend pages
+* clean folder structure

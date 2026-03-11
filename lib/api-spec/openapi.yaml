@@ -1,22 +1,26 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Meeting Insight Extractor API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: meetings
+    description: Meeting operations
+  - name: action-items
+    description: Action item operations
+  - name: search
+    description: Search operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +28,234 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /meetings:
+    get:
+      operationId: getMeetings
+      tags: [meetings]
+      summary: List all meetings
+      responses:
+        "200":
+          description: List of meetings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Meeting"
+    post:
+      operationId: createMeeting
+      tags: [meetings]
+      summary: Create a meeting with transcript
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMeetingBody"
+      responses:
+        "201":
+          description: Meeting created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meeting"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /meetings/stats:
+    get:
+      operationId: getMeetingStats
+      tags: [meetings]
+      summary: Get dashboard statistics
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingStats"
+
+  /meetings/{id}:
+    get:
+      operationId: getMeeting
+      tags: [meetings]
+      summary: Get a meeting by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Meeting details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteMeeting
+      tags: [meetings]
+      summary: Delete a meeting
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /meetings/{id}/analyze:
+    post:
+      operationId: analyzeMeeting
+      tags: [meetings]
+      summary: Trigger AI analysis on a meeting transcript
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Analysis complete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /meetings/{id}/transcribe:
+    post:
+      operationId: transcribeMeeting
+      tags: [meetings]
+      summary: Upload audio file and transcribe it
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Transcription complete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meeting"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /action-items:
+    get:
+      operationId: getActionItems
+      tags: [action-items]
+      summary: List all action items
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, completed]
+      responses:
+        "200":
+          description: Action items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActionItem"
+
+  /action-items/{id}:
+    patch:
+      operationId: updateActionItem
+      tags: [action-items]
+      summary: Update an action item status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateActionItemBody"
+      responses:
+        "200":
+          description: Updated action item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionItem"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /search:
+    get:
+      operationId: searchMeetings
+      tags: [search]
+      summary: Search meetings by transcript, summary, or insights
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResults"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +266,194 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success
+
+    Meeting:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+        audioFileUrl:
+          type: ["string", "null"]
+        transcript:
+          type: ["string", "null"]
+        summary:
+          type: ["string", "null"]
+        participants:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, transcribing, analyzing, completed, failed]
+      required:
+        - id
+        - title
+        - createdAt
+        - status
+
+    MeetingDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+        audioFileUrl:
+          type: ["string", "null"]
+        transcript:
+          type: ["string", "null"]
+        summary:
+          type: ["string", "null"]
+        participants:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, transcribing, analyzing, completed, failed]
+        actionItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionItem"
+        decisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Decision"
+        topics:
+          type: array
+          items:
+            $ref: "#/components/schemas/Topic"
+      required:
+        - id
+        - title
+        - createdAt
+        - status
+        - actionItems
+        - decisions
+        - topics
+
+    ActionItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        meetingId:
+          type: integer
+        task:
+          type: string
+        assignedTo:
+          type: ["string", "null"]
+        deadline:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, completed]
+        meetingTitle:
+          type: ["string", "null"]
+      required:
+        - id
+        - meetingId
+        - task
+        - status
+
+    Decision:
+      type: object
+      properties:
+        id:
+          type: integer
+        meetingId:
+          type: integer
+        decisionText:
+          type: string
+      required:
+        - id
+        - meetingId
+        - decisionText
+
+    Topic:
+      type: object
+      properties:
+        id:
+          type: integer
+        meetingId:
+          type: integer
+        topicName:
+          type: string
+      required:
+        - id
+        - meetingId
+        - topicName
+
+    CreateMeetingBody:
+      type: object
+      properties:
+        title:
+          type: string
+        transcript:
+          type: ["string", "null"]
+      required:
+        - title
+
+    UpdateActionItemBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, completed]
+        task:
+          type: ["string", "null"]
+        assignedTo:
+          type: ["string", "null"]
+        deadline:
+          type: ["string", "null"]
+
+    MeetingStats:
+      type: object
+      properties:
+        totalMeetings:
+          type: integer
+        pendingActionItems:
+          type: integer
+        completedActionItems:
+          type: integer
+        recentDecisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Decision"
+      required:
+        - totalMeetings
+        - pendingActionItems
+        - completedActionItems
+        - recentDecisions
+
+    SearchResults:
+      type: object
+      properties:
+        meetings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Meeting"
+        actionItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionItem"
+      required:
+        - meetings
+        - actionItems

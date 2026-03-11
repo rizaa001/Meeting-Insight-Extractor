@@ -48,7 +48,38 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 - `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
 - `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
 
+## Meeting Insight Extractor
+
+A full-stack SaaS application for AI-powered meeting analysis.
+
+### Features
+- Upload audio files (mp3, wav, m4a) — transcribed via OpenAI Whisper (`gpt-4o-mini-transcribe`)
+- Paste meeting transcripts directly
+- AI insight extraction via GPT-5.2: summary, action items, decisions, topics, participants
+- Dashboard with stats (total meetings, pending/completed action items, recent decisions)
+- Meeting detail page with transcript, summary, action items, decisions, topics
+- Action item tracker with status toggle (pending/completed)
+- Search across meetings and action items
+- Dark mode professional SaaS design
+
+### Key Files
+- `artifacts/meeting-insight/` — React + Vite frontend
+- `artifacts/api-server/src/routes/meetings/` — Meeting CRUD + transcription + AI analysis
+- `artifacts/api-server/src/routes/action-items/` — Action item management
+- `artifacts/api-server/src/routes/search/` — Full-text search
+- `lib/db/src/schema/` — meetings, action_items, decisions, topics tables
+
+### AI Integration
+- Uses Replit AI Integrations for OpenAI (no API key needed)
+- Transcription: `gpt-4o-mini-transcribe` model
+- Analysis: `gpt-5.2` model with structured JSON output
+
 ## Packages
+
+### `artifacts/meeting-insight` (`@workspace/meeting-insight`)
+
+React + Vite frontend. Pages: Dashboard, Meetings, Upload, Meeting Detail, Action Items.
+Uses wouter for routing and React Query for data fetching.
 
 ### `artifacts/api-server` (`@workspace/api-server`)
 
