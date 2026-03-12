@@ -10,12 +10,16 @@ import {
   Menu,
   X,
   Mic,
+  LogOut,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useSearchMeetings } from "@workspace/api-client-react";
 import { useDebounce } from "@/hooks/use-debounce";
 import { Badge } from "@/components/ui/badge";
 import { formatTimeAgo } from "@/lib/utils";
+import { useAuth } from "@workspace/replit-auth-web";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -82,6 +86,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const debouncedSearch = useDebounce(searchQuery, 300);
+  const { user, logout } = useAuth();
+  const displayName = user?.firstName ? `${user.firstName}${user.lastName ? " " + user.lastName : ""}` : (user?.email ?? "User");
+  const initials = displayName.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
@@ -131,8 +138,26 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="px-4 py-4 border-t border-sidebar-border">
-          <p className="text-xs text-muted-foreground">AI-powered meeting analysis</p>
+        <div className="px-3 py-4 border-t border-sidebar-border">
+          <div className="flex items-center gap-3">
+            <Avatar className="w-8 h-8 flex-shrink-0">
+              {user?.profileImageUrl && <AvatarImage src={user.profileImageUrl} alt={displayName} />}
+              <AvatarFallback className="text-xs bg-primary text-primary-foreground">{initials}</AvatarFallback>
+            </Avatar>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium text-sidebar-foreground truncate">{displayName}</p>
+              {user?.email && <p className="text-xs text-muted-foreground truncate">{user.email}</p>}
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="w-7 h-7 flex-shrink-0 text-muted-foreground hover:text-foreground"
+              onClick={logout}
+              title="Sign out"
+            >
+              <LogOut className="w-4 h-4" />
+            </Button>
+          </div>
         </div>
       </aside>
 

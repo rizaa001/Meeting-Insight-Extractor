@@ -1,12 +1,16 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { actionItemsTable, meetingsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { UpdateActionItemBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
 router.get("/", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
   const { status } = req.query;
 
   const items = await db
@@ -20,7 +24,8 @@ router.get("/", async (req: Request, res: Response) => {
       meetingTitle: meetingsTable.title,
     })
     .from(actionItemsTable)
-    .leftJoin(meetingsTable, eq(actionItemsTable.meetingId, meetingsTable.id));
+    .leftJoin(meetingsTable, eq(actionItemsTable.meetingId, meetingsTable.id))
+    .where(eq(meetingsTable.userId, req.user.id));
 
   const filtered = status
     ? items.filter((item) => item.status === status)
@@ -40,6 +45,11 @@ router.get("/", async (req: Request, res: Response) => {
 });
 
 router.patch("/:id", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(404).json({ error: "Action item not found" });
@@ -53,11 +63,12 @@ router.patch("/:id", async (req: Request, res: Response) => {
   }
 
   const [existing] = await db
-    .select()
+    .select({ id: actionItemsTable.id, meetingUserId: meetingsTable.userId })
     .from(actionItemsTable)
+    .leftJoin(meetingsTable, eq(actionItemsTable.meetingId, meetingsTable.id))
     .where(eq(actionItemsTable.id, id));
 
-  if (!existing) {
+  if (!existing || existing.meetingUserId !== req.user.id) {
     res.status(404).json({ error: "Action item not found" });
     return;
   }

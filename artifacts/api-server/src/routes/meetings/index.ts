@@ -2,10 +2,9 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import multer from "multer";
 import { db } from "@workspace/db";
 import { meetingsTable, actionItemsTable, decisionsTable, topicsTable } from "@workspace/db";
-import { eq, desc, or, ilike } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 import {
   CreateMeetingBody,
-  UpdateActionItemBody,
 } from "@workspace/api-zod";
 import OpenAI from "openai";
 import fs from "fs";
@@ -57,36 +56,76 @@ function formatMeeting(m: typeof meetingsTable.$inferSelect) {
   };
 }
 
-router.get("/stats", async (_req: Request, res: Response) => {
-  const meetings = await db.select().from(meetingsTable);
-  const actionItems = await db.select().from(actionItemsTable);
-  const recentDecisions = await db
-    .select()
-    .from(decisionsTable)
-    .orderBy(desc(decisionsTable.id))
-    .limit(5);
+router.get("/stats", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const userId = req.user.id;
+
+  const meetings = await db.select().from(meetingsTable).where(eq(meetingsTable.userId, userId));
+  const meetingIds = meetings.map((m) => m.id);
+
+  let pendingCount = 0;
+  let completedCount = 0;
+  let recentDecisions: Array<{ id: number; meetingId: number; decisionText: string }> = [];
+
+  if (meetingIds.length > 0) {
+    const actionItems = await db
+      .select()
+      .from(actionItemsTable)
+      .where(
+        eq(actionItemsTable.meetingId, meetingIds[0])
+      );
+
+    const allActionItems = await Promise.all(
+      meetingIds.map((mid) =>
+        db.select().from(actionItemsTable).where(eq(actionItemsTable.meetingId, mid))
+      )
+    ).then((results) => results.flat());
+
+    pendingCount = allActionItems.filter((a) => a.status === "pending").length;
+    completedCount = allActionItems.filter((a) => a.status === "completed").length;
+
+    const allDecisions = await Promise.all(
+      meetingIds.map((mid) =>
+        db.select().from(decisionsTable).where(eq(decisionsTable.meetingId, mid))
+      )
+    ).then((results) => results.flat());
+
+    recentDecisions = allDecisions
+      .sort((a, b) => b.id - a.id)
+      .slice(0, 5)
+      .map((d) => ({ id: d.id, meetingId: d.meetingId, decisionText: d.decisionText }));
+  }
 
   res.json({
     totalMeetings: meetings.length,
-    pendingActionItems: actionItems.filter((a) => a.status === "pending").length,
-    completedActionItems: actionItems.filter((a) => a.status === "completed").length,
-    recentDecisions: recentDecisions.map((d) => ({
-      id: d.id,
-      meetingId: d.meetingId,
-      decisionText: d.decisionText,
-    })),
+    pendingActionItems: pendingCount,
+    completedActionItems: completedCount,
+    recentDecisions,
   });
 });
 
-router.get("/", async (_req: Request, res: Response) => {
+router.get("/", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
   const meetings = await db
     .select()
     .from(meetingsTable)
+    .where(eq(meetingsTable.userId, req.user.id))
     .orderBy(desc(meetingsTable.createdAt));
   res.json(meetings.map(formatMeeting));
 });
 
 router.post("/", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
   const parsed = CreateMeetingBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid request body" });
@@ -94,24 +133,31 @@ router.post("/", async (req: Request, res: Response) => {
   }
 
   const { title, transcript } = parsed.data;
-  const status = transcript ? "pending" : "pending";
 
   const [meeting] = await db
     .insert(meetingsTable)
-    .values({ title, transcript: transcript ?? null, status })
+    .values({ userId: req.user.id, title, transcript: transcript ?? null, status: "pending" })
     .returning();
 
   res.status(201).json(formatMeeting(meeting));
 });
 
 router.get("/:id", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(404).json({ error: "Meeting not found" });
     return;
   }
 
-  const [meeting] = await db.select().from(meetingsTable).where(eq(meetingsTable.id, id));
+  const [meeting] = await db
+    .select()
+    .from(meetingsTable)
+    .where(and(eq(meetingsTable.id, id), eq(meetingsTable.userId, req.user.id)));
   if (!meeting) {
     res.status(404).json({ error: "Meeting not found" });
     return;
@@ -146,12 +192,20 @@ router.get("/:id", async (req: Request, res: Response) => {
 });
 
 router.delete("/:id", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(404).json({ error: "Meeting not found" });
     return;
   }
-  const [existing] = await db.select().from(meetingsTable).where(eq(meetingsTable.id, id));
+  const [existing] = await db
+    .select()
+    .from(meetingsTable)
+    .where(and(eq(meetingsTable.id, id), eq(meetingsTable.userId, req.user.id)));
   if (!existing) {
     res.status(404).json({ error: "Meeting not found" });
     return;
@@ -161,13 +215,21 @@ router.delete("/:id", async (req: Request, res: Response) => {
 });
 
 router.post("/:id/analyze", async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(404).json({ error: "Meeting not found" });
     return;
   }
 
-  const [meeting] = await db.select().from(meetingsTable).where(eq(meetingsTable.id, id));
+  const [meeting] = await db
+    .select()
+    .from(meetingsTable)
+    .where(and(eq(meetingsTable.id, id), eq(meetingsTable.userId, req.user.id)));
   if (!meeting) {
     res.status(404).json({ error: "Meeting not found" });
     return;
@@ -209,7 +271,7 @@ Respond with a JSON object in exactly this format:
 Only respond with valid JSON. No markdown code blocks. No explanations.`;
 
     const completion = await openai.chat.completions.create({
-      model: "gpt-5.2",
+      model: "gpt-4o",
       max_completion_tokens: 8192,
       messages: [{ role: "user", content: prompt }],
     });
@@ -292,13 +354,21 @@ Only respond with valid JSON. No markdown code blocks. No explanations.`;
 });
 
 router.post("/:id/transcribe", upload.single("audio"), async (req: Request, res: Response) => {
+  if (!req.isAuthenticated()) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(404).json({ error: "Meeting not found" });
     return;
   }
 
-  const [meeting] = await db.select().from(meetingsTable).where(eq(meetingsTable.id, id));
+  const [meeting] = await db
+    .select()
+    .from(meetingsTable)
+    .where(and(eq(meetingsTable.id, id), eq(meetingsTable.userId, req.user.id)));
   if (!meeting) {
     res.status(404).json({ error: "Meeting not found" });
     return;
