@@ -24,3 +24,8 @@ expertMode = true
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000
+
+[userenv]
+
+[userenv.shared]
+GOOGLE_CLIENT_ID = "878712584262-gt18q3r4bsj199ki1orgbutl07p7t6sh.apps.googleusercontent.com"
