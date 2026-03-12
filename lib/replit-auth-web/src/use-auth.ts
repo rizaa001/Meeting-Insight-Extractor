@@ -1,7 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
-import type { AuthUser } from "@workspace/api-client-react";
 
-export type { AuthUser };
+export interface AuthUser {
+  id: string;
+  email: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  profileImageUrl: string | null;
+}
 
 interface AuthState {
   user: AuthUser | null;
@@ -18,8 +23,7 @@ export function useAuth(): AuthState {
   useEffect(() => {
     let cancelled = false;
 
-    const apiBase = import.meta.env.BASE_URL?.replace(/\/+$/, "") ?? "";
-    fetch(`${apiBase}/api/auth/user`, { credentials: "include" })
+    fetch("/api/auth/user", { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json() as Promise<{ user: AuthUser | null }>;
@@ -43,14 +47,11 @@ export function useAuth(): AuthState {
   }, []);
 
   const login = useCallback(() => {
-    const base = import.meta.env.BASE_URL?.replace(/\/+$/, "") || "/";
-    const returnTo = base || "/";
-    window.location.href = `${base}/api/login?returnTo=${encodeURIComponent(returnTo)}`;
+    window.location.href = "/api/auth/google";
   }, []);
 
   const logout = useCallback(() => {
-    const base = import.meta.env.BASE_URL?.replace(/\/+$/, "") ?? "";
-    window.location.href = `${base}/api/logout`;
+    window.location.href = "/api/logout";
   }, []);
 
   return {
